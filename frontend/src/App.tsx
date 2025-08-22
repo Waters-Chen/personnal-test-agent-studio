@@ -8,15 +8,15 @@ import DashboardPage from './pages/Dashboard/DashboardPage'
 import AgentsPage from './pages/Agents/AgentsPage'
 import AgentEditorPage from './pages/Agents/AgentEditorPage'
 import WorkflowsPage from './pages/Workflows/WorkflowsPage'
-import WorkflowEditorPage from './pages/Workflows/WorkflowEditorPage'
+
 import WorkflowCreationPage from './pages/Workflows/WorkflowCreationPage'
-import WorkflowCanvasPage from './pages/Workflows/WorkflowCanvasPage'
 import PromptsPage from './pages/Prompts/PromptsPage'
 import PromptEditorPage from './pages/Prompts/PromptEditorPage'
 import ModelsPage from './pages/Models/ModelsPage'
 import AnalyticsPage from './pages/Analytics/AnalyticsPage'
 import SettingsPage from './pages/Settings/SettingsPage'
 import ProfilePage from './pages/Settings/ProfilePage'
+import { DemoFreeLayout } from 'workflow-canvas'
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated } = useAuthStore()
@@ -51,9 +51,9 @@ const App: React.FC = () => {
         <Route path="agents/:id" element={<AgentEditorPage />} />
         <Route path="agents/new" element={<AgentEditorPage />} />
         <Route path="workflows" element={<WorkflowsPage />} />
-        <Route path="workflows/:id" element={<WorkflowEditorPage />} />
+
         <Route path="workflows/new" element={<WorkflowCreationPage />} />
-        <Route path="workflows/editor" element={<WorkflowCanvasPage />} />
+        <Route path="workflows/editor/:id?" element={<DemoFreeLayout />} />
         <Route path="prompts" element={<PromptsPage />} />
         <Route path="prompts/:id" element={<PromptEditorPage />} />
         <Route path="prompts/new" element={<PromptEditorPage />} />

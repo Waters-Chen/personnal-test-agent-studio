@@ -1,7 +1,7 @@
-import React, { useState } from 'react'
-import { Link } from 'react-router-dom'
+import React, { useState, useEffect } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { 
-  Workflow, 
+  Workflow as WorkflowIcon, 
   Plus, 
   Search, 
   Play, 
@@ -16,113 +16,35 @@ import {
   AlertCircle,
   PauseCircle
 } from 'lucide-react'
-
-interface Workflow {
-  id: string
-  name: string
-  description: string
-  status: 'running' | 'stopped' | 'scheduled' | 'error' | 'completed'
-  trigger: string
-  lastRun: string
-  nextRun: string
-  successRate: number
-  executionTime: string
-  nodes: number
-  tags: string[]
-  createdAt: string
-}
+import { getAllWorkflows, deleteWorkflow, type Workflow } from '../../services/workflowService'
 
 const WorkflowsPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [sortBy, setSortBy] = useState<string>('name')
+  const [workflows, setWorkflows] = useState<Workflow[]>(getAllWorkflows())
 
-  const workflows: Workflow[] = [
-    {
-      id: '1',
-      name: '订单处理流程',
-      description: '自动化订单处理和状态更新，包括库存检查、支付验证和发货通知',
-      status: 'running',
-      trigger: 'Webhook',
-      lastRun: '5分钟前',
-      nextRun: '实时',
-      successRate: 98.5,
-      executionTime: '2.3s',
-      nodes: 12,
-      tags: ['订单', '自动化', '电商'],
-      createdAt: '2024-01-15'
-    },
-    {
-      id: '2',
-      name: '用户反馈分析',
-      description: '收集和分析用户反馈数据，自动生成洞察报告和优先级建议',
-      status: 'completed',
-      trigger: '定时',
-      lastRun: '1小时前',
-      nextRun: '每天 9:00',
-      successRate: 100,
-      executionTime: '45s',
-      nodes: 8,
-      tags: ['分析', '反馈', '报告'],
-      createdAt: '2024-01-20'
-    },
-    {
-      id: '3',
-      name: '数据同步流程',
-      description: '多系统数据同步和备份，确保数据一致性和完整性',
-      status: 'scheduled',
-      trigger: '定时',
-      lastRun: '6小时前',
-      nextRun: '每4小时',
-      successRate: 95.2,
-      executionTime: '5.1s',
-      nodes: 15,
-      tags: ['同步', '备份', '数据'],
-      createdAt: '2024-01-10'
-    },
-    {
-      id: '4',
-      name: '营销活动自动化',
-      description: '根据用户行为自动触发营销活动，包括邮件、短信和推送通知',
-      status: 'running',
-      trigger: '事件',
-      lastRun: '10分钟前',
-      nextRun: '实时',
-      successRate: 97.8,
-      executionTime: '1.8s',
-      nodes: 20,
-      tags: ['营销', '自动化', '个性化'],
-      createdAt: '2024-01-25'
-    },
-    {
-      id: '5',
-      name: '系统监控告警',
-      description: '实时监控系统性能指标，异常时自动发送告警通知',
-      status: 'running',
-      trigger: '实时',
-      lastRun: '持续',
-      nextRun: '持续',
-      successRate: 99.9,
-      executionTime: '0.5s',
-      nodes: 6,
-      tags: ['监控', '告警', '运维'],
-      createdAt: '2024-01-08'
-    },
-    {
-      id: '6',
-      name: '内容审核流程',
-      description: '自动审核用户生成内容，识别不当内容并采取相应措施',
-      status: 'error',
-      trigger: '事件',
-      lastRun: '2小时前',
-      nextRun: '暂停',
-      successRate: 89.3,
-      executionTime: '3.2s',
-      nodes: 18,
-      tags: ['审核', '内容', '安全'],
-      createdAt: '2024-01-18'
+  // Refresh workflows list
+  const refreshWorkflows = () => {
+    setWorkflows(getAllWorkflows())
+  }
+
+  // Handle workflow deletion
+  const handleDeleteWorkflow = (workflowId: string, workflowName: string) => {
+    if (window.confirm(`确定要删除工作流"${workflowName}"吗？此操作无法撤销。`)) {
+      const success = deleteWorkflow(workflowId)
+      if (success) {
+        refreshWorkflows()
+        // You could add a toast notification here
+      }
     }
-  ]
+  }
+
+  // Refresh workflows when returning from canvas
+  const location = useLocation()
+  useEffect(() => {
+    refreshWorkflows()
+  }, [location.pathname])
 
   const filteredWorkflows = workflows.filter(workflow => {
     const matchesSearch = workflow.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -242,7 +164,7 @@ const WorkflowsPage: React.FC = () => {
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center space-x-3">
                 <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                  <Workflow className="w-5 h-5 text-blue-600" />
+                  <WorkflowIcon className="w-5 h-5 text-blue-600" />
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900">{workflow.name}</h3>
@@ -316,7 +238,7 @@ const WorkflowsPage: React.FC = () => {
                   </button>
                 )}
                 <Link
-                  to={`/dashboard/workflows/${workflow.id}`}
+                  to={`/dashboard/workflows/editor?id=${workflow.id}`}
                   className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
                 >
                   <Edit className="w-4 h-4" />
@@ -330,7 +252,11 @@ const WorkflowsPage: React.FC = () => {
                 <button className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg">
                   <Copy className="w-4 h-4" />
                 </button>
-                <button className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg">
+                <button 
+                  className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                  onClick={() => handleDeleteWorkflow(workflow.id, workflow.name)}
+                  title="删除工作流"
+                >
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
@@ -342,7 +268,7 @@ const WorkflowsPage: React.FC = () => {
       {/* Empty state */}
       {filteredWorkflows.length === 0 && (
         <div className="text-center py-12">
-          <Workflow className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+          <WorkflowIcon className="w-16 h-16 text-gray-300 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-gray-900 mb-2">没有找到工作流</h3>
           <p className="text-gray-500 mb-6">
             {searchTerm || statusFilter !== 'all' 
