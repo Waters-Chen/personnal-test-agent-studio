@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { useAuthStore } from '../../stores/useAuthStore'
@@ -12,7 +12,9 @@ interface LoginForm {
 
 const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
+  const [isLoadingLogin, setIsLoadingLogin] = useState(false)
+  const [isLoadingRegister, setIsLoadingRegister] = useState(false)
+  const [rememberMe, setRememberMe] = useState(false)
   const navigate = useNavigate()
   const { login } = useAuthStore()
   
@@ -21,10 +23,27 @@ const LoginPage: React.FC = () => {
     handleSubmit,
     formState: { errors },
     setError,
+    setValue,
   } = useForm<LoginForm>()
 
-  const onSubmit = async (data: LoginForm) => {
-    setIsLoading(true)
+  // 页面加载时检查是否有保存的凭据
+  useEffect(() => {
+    const savedEmail = localStorage.getItem('rememberedEmail')
+    const savedPassword = localStorage.getItem('rememberedPassword')
+    const savedRemember = localStorage.getItem('rememberMe')
+    
+    if (savedEmail && savedRemember === 'true') {
+      setValue('email', savedEmail)
+      setRememberMe(true)
+    }
+    if (savedPassword && savedRemember === 'true') {
+      setValue('password', savedPassword)
+    }
+  }, [setValue])
+
+  // 处理登录
+  const handleLogin = async (data: LoginForm) => {
+    setIsLoadingLogin(true)
     
     try {
       // 模拟API调用
@@ -42,6 +61,17 @@ const LoginPage: React.FC = () => {
       
       const mockToken = 'mock_jwt_token_' + Date.now()
       
+      // 保存凭据（如果勾选了记住我）
+      if (rememberMe) {
+        localStorage.setItem('rememberedEmail', data.email)
+        localStorage.setItem('rememberedPassword', data.password)
+        localStorage.setItem('rememberMe', 'true')
+      } else {
+        localStorage.removeItem('rememberedEmail')
+        localStorage.removeItem('rememberedPassword')
+        localStorage.removeItem('rememberMe')
+      }
+      
       login(mockUser, mockToken)
       navigate('/dashboard')
     } catch (error) {
@@ -50,8 +80,30 @@ const LoginPage: React.FC = () => {
         message: '登录失败，请检查您的邮箱和密码'
       })
     } finally {
-      setIsLoading(false)
+      setIsLoadingLogin(false)
     }
+  }
+
+  // 处理注册
+  const handleRegister = async () => {
+    setIsLoadingRegister(true)
+    
+    try {
+      // 模拟注册API调用
+      await new Promise(resolve => setTimeout(resolve, 1000))
+    } catch (error) {
+      setError('root', {
+        type: 'manual',
+        message: '注册失败，请稍后重试'
+      })
+    } finally {
+      setIsLoadingRegister(false)
+    }
+  }
+
+  // 处理表单提交（回车键触发登录）
+  const onFormSubmit = (data: LoginForm) => {
+    handleLogin(data)
   }
 
   return (
@@ -73,7 +125,7 @@ const LoginPage: React.FC = () => {
         </div>
 
         {/* Login Form */}
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
+        <form className="mt-8 space-y-6" onSubmit={handleSubmit(onFormSubmit)}>
           <div className="space-y-4">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
@@ -145,6 +197,8 @@ const LoginPage: React.FC = () => {
                 id="remember-me"
                 name="remember-me"
                 type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
                 className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
               />
               <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-900">
@@ -162,10 +216,10 @@ const LoginPage: React.FC = () => {
           <div>
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoadingLogin}
               className="w-full btn-primary py-3 text-base font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isLoading ? (
+              {isLoadingLogin ? (
                 <div className="flex items-center justify-center space-x-2">
                   <Loader2 className="w-5 h-5 animate-spin" />
                   <span>登录中...</span>
@@ -176,13 +230,22 @@ const LoginPage: React.FC = () => {
             </button>
           </div>
 
-          <div className="text-center">
-            <p className="text-sm text-gray-600">
-              还没有账户？{' '}
-              <Link to="/" className="font-medium text-blue-600 hover:text-blue-500">
-                立即注册
-              </Link>
-            </p>
+          <div>
+            <button
+              type="button"
+              disabled={isLoadingRegister}
+              onClick={handleRegister}
+              className="w-full bg-gray-300 hover:bg-gray-400 text-gray-800 py-3 text-base font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isLoadingRegister ? (
+                <div className="flex items-center justify-center space-x-2">
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span>注册中...</span>
+                </div>
+              ) : (
+                '注册'
+              )}
+            </button>
           </div>
         </form>
 
