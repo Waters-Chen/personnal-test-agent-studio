@@ -18,12 +18,13 @@ import {
   CardContent,
   Chip
 } from '@mui/material'
-import { addWorkflow } from '../../services/workflowService'
+import { useCreateWorkflow, type WorkflowTrigger } from '../../services/api'
+
 
 interface WorkflowFormData {
   name: string
   description: string
-  trigger: string
+  trigger: WorkflowTrigger
   isActive: boolean
   tags: string[]
   timeout: number
@@ -32,10 +33,12 @@ interface WorkflowFormData {
 
 const WorkflowCreationPage: React.FC = () => {
   const navigate = useNavigate()
+  const createWorkflowMutation = useCreateWorkflow()
+  
   const [formData, setFormData] = useState<WorkflowFormData>({
     name: '',
     description: '',
-    trigger: 'webhook',
+    trigger: 'webhook' as 'manual' | 'webhook' | 'schedule' | 'event' | 'api',
     isActive: true,
     tags: [],
     timeout: 300,
@@ -59,24 +62,25 @@ const WorkflowCreationPage: React.FC = () => {
     handleInputChange('tags', formData.tags.filter(tag => tag !== tagToRemove))
   }
 
-  const handleCreate = () => {
-    // Create the workflow immediately
-    const newWorkflow = addWorkflow({
-      name: formData.name,
-      description: formData.description,
-      status: 'stopped',
-      trigger: formData.trigger,
-      lastRun: '从未运行',
-      nextRun: '手动触发',
-      successRate: 0,
-      executionTime: '0s',
-      nodes: 0, // Will be updated when workflow is saved in canvas
-      tags: formData.tags,
-      workflowData: null // Will be populated when saved in canvas
-    })
-    
-    // Navigate to the workflow editor with the new workflow ID
-    navigate(`/dashboard/workflows/editor/${newWorkflow.id}`)
+  const handleCreate = async () => {
+    try {
+      // Create the workflow using API
+      const response = await createWorkflowMutation.mutateAsync({
+        name: formData.name,
+        description: formData.description,
+        trigger: formData.trigger,
+        tags: formData.tags,
+        workflowData: null // Will be populated when saved in canvas
+      })
+      
+      if (response.success && response.data) {
+        // Navigate to the workflow editor with the new workflow ID
+        navigate(`/dashboard/workflows/editor/${response.data.id}`)
+      }
+    } catch (error) {
+      console.error('创建工作流失败:', error)
+      // You could add a toast notification here
+    }
   }
 
   const handleCancel = () => {
@@ -311,11 +315,11 @@ const WorkflowCreationPage: React.FC = () => {
           <Button
             variant="contained"
             onClick={handleCreate}
-            disabled={!formData.name.trim()}
+            disabled={!formData.name.trim() || createWorkflowMutation.isLoading}
             className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-lg"
-            startIcon={<Plus />}
+            startIcon={createWorkflowMutation.isLoading ? undefined : <Plus />}
           >
-            创建工作流
+            {createWorkflowMutation.isLoading ? '创建中...' : '创建工作流'}
           </Button>
         </div>
       </div>

@@ -16,26 +16,43 @@ import {
   AlertCircle,
   PauseCircle
 } from 'lucide-react'
-import { getAllWorkflows, deleteWorkflow, type Workflow } from '../../services/workflowService'
+import { type Workflow as LocalWorkflow } from '../../services/workflowService'
+import { type Workflow as ApiWorkflow, useWorkflows, useDeleteWorkflow } from '../../services/api'
+
+
+// 联合类型，支持本地和API工作流格式
+type Workflow = LocalWorkflow | ApiWorkflow
+
+// 辅助函数：安全地获取工作流属性
+const getWorkflowProperty = (workflow: Workflow, localProp: keyof LocalWorkflow, apiProp: keyof ApiWorkflow) => {
+  return (workflow as any)[localProp] || (workflow as any)[apiProp]
+}
 
 const WorkflowsPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [sortBy, setSortBy] = useState<string>('name')
-  const [workflows, setWorkflows] = useState<Workflow[]>(getAllWorkflows())
+  
+  // 使用API hooks
+  const { data: workflowsResponse, isLoading, error, refetch } = useWorkflows()
+  const deleteWorkflowMutation = useDeleteWorkflow()
+  
+  const workflows = workflowsResponse?.data?.items || []
 
   // Refresh workflows list
   const refreshWorkflows = () => {
-    setWorkflows(getAllWorkflows())
+    refetch()
   }
 
   // Handle workflow deletion
-  const handleDeleteWorkflow = (workflowId: string, workflowName: string) => {
+  const handleDeleteWorkflow = async (workflowId: string, workflowName: string) => {
     if (window.confirm(`确定要删除工作流"${workflowName}"吗？此操作无法撤销。`)) {
-      const success = deleteWorkflow(workflowId)
-      if (success) {
+      try {
+        await deleteWorkflowMutation.mutateAsync(workflowId)
         refreshWorkflows()
         // You could add a toast notification here
+      } catch (error) {
+        console.error('删除工作流失败:', error)
       }
     }
   }
@@ -156,9 +173,33 @@ const WorkflowsPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Loading state */}
+      {isLoading && (
+        <div className="text-center py-12">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">加载工作流中...</p>
+        </div>
+      )}
+
+      {/* Error state */}
+      {error && (
+        <div className="text-center py-12">
+          <AlertCircle className="w-16 h-16 text-red-300 mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-red-900 mb-2">加载失败</h3>
+          <p className="text-red-600 mb-6">无法加载工作流列表，请稍后重试</p>
+          <button 
+            onClick={() => refetch()}
+            className="btn-primary"
+          >
+            重试
+          </button>
+        </div>
+      )}
+
       {/* Workflows grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredWorkflows.map((workflow) => (
+      {!isLoading && !error && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredWorkflows.map((workflow) => (
           <div key={workflow.id} className="card hover:shadow-lg transition-shadow duration-200">
             {/* Workflow header */}
             <div className="flex items-start justify-between mb-4">
@@ -197,11 +238,14 @@ const WorkflowsPage: React.FC = () => {
             <div className="grid grid-cols-2 gap-4 mb-4">
               <div>
                 <p className="text-xs text-gray-500">节点数量</p>
-                <p className="text-sm font-medium text-gray-900">{workflow.nodes}</p>
+                <p className="text-sm font-medium text-gray-900">{getWorkflowProperty(workflow, 'nodes', 'nodeCount')}</p>
               </div>
               <div>
                 <p className="text-xs text-gray-500">执行时间</p>
-                <p className="text-sm font-medium text-gray-900">{workflow.executionTime}</p>
+                <p className="text-sm font-medium text-gray-900">{getWorkflowProperty(workflow, 'executionTime', 'averageExecutionTime') ? 
+                  (typeof getWorkflowProperty(workflow, 'executionTime', 'averageExecutionTime') === 'string' ? 
+                    getWorkflowProperty(workflow, 'executionTime', 'averageExecutionTime') : 
+                    `${Math.round((getWorkflowProperty(workflow, 'executionTime', 'averageExecutionTime') || 0) / 1000 * 10) / 10}s`) : '0s'}</p>
               </div>
               <div>
                 <p className="text-xs text-gray-500">成功率</p>
@@ -209,7 +253,7 @@ const WorkflowsPage: React.FC = () => {
               </div>
               <div>
                 <p className="text-xs text-gray-500">最后运行</p>
-                <p className="text-sm font-medium text-gray-900">{workflow.lastRun}</p>
+                <p className="text-sm font-medium text-gray-900">{getWorkflowProperty(workflow, 'lastRun', 'lastRunAt') || '从未运行'}</p>
               </div>
             </div>
 
@@ -221,7 +265,7 @@ const WorkflowsPage: React.FC = () => {
               </span>
               <div className="text-right">
                 <p className="text-xs text-gray-500">下次运行</p>
-                <p className="text-sm font-medium text-gray-900">{workflow.nextRun}</p>
+                <p className="text-sm font-medium text-gray-900">{getWorkflowProperty(workflow, 'nextRun', 'nextRunAt') || '手动触发'}</p>
               </div>
             </div>
 
@@ -264,9 +308,10 @@ const WorkflowsPage: React.FC = () => {
           </div>
         ))}
       </div>
+      )}
 
       {/* Empty state */}
-      {filteredWorkflows.length === 0 && (
+      {!isLoading && !error && filteredWorkflows.length === 0 && (
         <div className="text-center py-12">
           <WorkflowIcon className="w-16 h-16 text-gray-300 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-gray-900 mb-2">没有找到工作流</h3>
