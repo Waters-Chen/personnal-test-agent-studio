@@ -18,7 +18,7 @@ import { SidebarProvider, SidebarRenderer } from './components/sidebar';
 export const Editor = () => {
   const { id: workflowId } = useParams<{ id: string }>();
   const editorProps = useEditorProps(initialData, nodeRegistries);
-  const [minimapVisible, setMinimapVisible] = useState(true);
+  const [minimapVisible, setMinimapVisible] = useState(false);
 
   return (
     <div className="workflow-canvas-wrapper" style={{ 
